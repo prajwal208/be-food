@@ -11,14 +11,14 @@ const row = {
 function setup(status, body) {
   const requests = [];
   const fetch = async (url, init) => {
-    requests.push({ url: new URL(url), method: init.method, body: init.body });
+    requests.push({ url: new URL(url), method: init.method, body: init.body, headers: new Headers(init.headers) });
     return new Response(JSON.stringify(body), {
       status,
       headers: { 'content-type': 'application/json' },
     });
   };
   const client = createClient('http://supabase.test', 'key', {
-    auth: { persistSession: false, autoRefreshToken: false },
+    accessToken: async () => 'user-token',
     global: { fetch },
   });
   return { repo: createItemsRepository(client), requests };
@@ -31,6 +31,7 @@ test('list, get and remove are always scoped to the user', async () => {
   assert.equal(await repo.remove('alice', 'i1'), true);
 
   assert.deepEqual(requests.map((r) => r.method), ['GET', 'GET', 'DELETE']);
+  for (const { headers } of requests) assert.equal(headers.get('authorization'), 'Bearer user-token');
   for (const { url } of requests) assert.equal(url.searchParams.get('user_id'), 'eq.alice');
   for (const { url } of requests.slice(1)) assert.equal(url.searchParams.get('id'), 'eq.i1');
 });

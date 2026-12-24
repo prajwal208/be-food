@@ -1,10 +1,13 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
-import { verifyIdToken } from './config/firebase.js';
-import { supabase } from './config/supabase.js';
-import { createItemsRepository } from './items/repository.js';
+import { createUserClient, supabase } from './config/supabase.js';
+import { createItemsRepository, pingDatabase } from './items/repository.js';
 
-const app = createApp({ verifyIdToken, items: createItemsRepository(supabase) });
+const app = createApp({
+  getUser: (token) => supabase.auth.getUser(token),
+  itemsForToken: (token) => createItemsRepository(createUserClient(token)),
+  checkDatabase: () => pingDatabase(supabase),
+});
 
 app.listen(env.port, (error) => {
   if (error) throw error;

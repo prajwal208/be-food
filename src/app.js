@@ -3,12 +3,12 @@ import { ApiError, notFound, validationError } from './errors.js';
 import { createHealthRouter } from './routes/health.js';
 import { createItemsRouter } from './routes/items.js';
 
-// Dependencies are passed in so tests can run without Firebase or Supabase.
-export function createApp({ verifyIdToken, items }) {
+// Dependencies are passed in so tests can run without Supabase.
+export function createApp({ getUser, itemsForToken, checkDatabase }) {
   const app = express();
 
-  app.use('/health', createHealthRouter({ items }));
-  app.use('/api/v1/items', createItemsRouter({ verifyIdToken, items }));
+  app.use('/health', createHealthRouter({ checkDatabase }));
+  app.use('/api/v1/items', createItemsRouter({ getUser, itemsForToken }));
 
   app.use(() => {
     throw notFound('Route not found.');

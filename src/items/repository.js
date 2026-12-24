@@ -16,7 +16,8 @@ const unwrap = ({ data, error }) => {
   return data;
 };
 
-// The secret key bypasses RLS, so every query here must be scoped by userId.
+// Pass a client acting as the user, so Row Level Security applies. Queries also
+// filter by userId as a second safeguard.
 export const createItemsRepository = (supabase) => ({
   async create(userId, { name, quantity, unit, notes }) {
     const row = unwrap(
@@ -54,8 +55,8 @@ export const createItemsRepository = (supabase) => ({
     );
     return rows.length > 0;
   },
-
-  async ping() {
-    unwrap(await supabase.from(TABLE).select('id').limit(1));
-  },
 });
+
+export async function pingDatabase(supabase) {
+  unwrap(await supabase.from(TABLE).select('id').limit(1));
+}

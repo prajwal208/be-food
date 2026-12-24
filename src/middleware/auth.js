@@ -1,19 +1,18 @@
 import { unauthorized } from '../errors.js';
 
-const TOKEN_ERRORS = new Set(['auth/argument-error', 'auth/id-token-expired']);
-
-// Sets req.userId from the verified Firebase token, the only trusted source of identity.
-export const requireAuth = (verifyIdToken) => async (req, res, next) => {
+// Sets req.userId and req.items from the token once Supabase Auth has verified it.
+export const requireAuth = ({ getUser, itemsForToken }) => async (req, res, next) => {
   const token = req.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
   if (!token) throw unauthorized();
 
-  try {
-    req.userId = (await verifyIdToken(token)).uid;
-  } catch (error) {
-    if (!TOKEN_ERRORS.has(error.code)) throw error;
-    // Firebase also uses argument-error when it cannot fetch its public keys.
-    console.warn('ID token rejected:', error.message);
-    throw unauthorized();
+  const { data, error } = await getUser(token);
+  if (error) {
+    // Anything else is an outage or a rate limit, not a bad token.
+    if (error.status === 401 || error.status === 403) throw unauthorized();
+    throw error;
   }
+
+  req.userId = data.user.id;
+  req.items = itemsForToken(token);
   next();
 };

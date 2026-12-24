@@ -17,19 +17,18 @@ const items = {
     rows = rows.filter((r) => !(r.userId === userId && r.id === id));
     return rows.length < count;
   },
-  ping: async () => {},
 };
-const verifyIdToken = async (token) => {
-  if (token === 'outage') throw new Error('boom');
+const getUser = async (token) => {
+  if (token === 'outage') return { data: { user: null }, error: Object.assign(new Error('boom'), { status: 0 }) };
   if (!token.startsWith('token-')) {
-    throw Object.assign(new Error('bad token'), { code: 'auth/argument-error' });
+    return { data: { user: null }, error: Object.assign(new Error('bad token'), { status: 403 }) };
   }
-  return { uid: token.slice(6) };
+  return { data: { user: { id: token.slice(6) } }, error: null };
 };
 
 let server;
 before(async () => {
-  server = createApp({ verifyIdToken, items }).listen(0);
+  server = createApp({ getUser, itemsForToken: () => items, checkDatabase: async () => {} }).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
 });
 after(() => server.close());

@@ -4,16 +4,30 @@ Base URL: `[BASE_URL]` (local: `http://localhost:3000`). Requests and responses 
 
 ## Authentication
 
-Use the Firebase SDK in Flutter for registration, login and logout. The API has no login endpoints.
-Send the ID token with every `/api/v1` request:
+Use the `supabase_flutter` package for registration, login and logout. The API has no login endpoints.
+Initialize it with the project URL (`https://<ref>.supabase.co`) and the **publishable** key
+(`sb_publishable_...`). Never put the secret key in the app.
 
 ```dart
-final token = await FirebaseAuth.instance.currentUser!.getIdToken();
+final auth = Supabase.instance.client.auth;
+
+await auth.signUp(email: email, password: password);
+await auth.signInWithPassword(email: email, password: password);
+await auth.signOut();
+```
+
+If email confirmation is on in Supabase, `signUp` returns no session and login fails until the user
+opens the link in the email.
+
+Send the access token with every `/api/v1` request:
+
+```dart
+final token = auth.currentSession!.accessToken;
 // Header: 'Authorization': 'Bearer $token'
 ```
 
-Call `getIdToken()` before each request instead of storing the token: tokens expire after an hour and
-the SDK refreshes them. The app must use the same Firebase project as the API.
+Read it from `currentSession` before each request instead of storing it: tokens expire (after an hour
+by default) and the SDK refreshes them. On a 401, call `refreshSession()` once, then ask the user to log in.
 
 When testing locally, an Android emulator reaches your computer at `http://10.0.2.2:3000`.
 
@@ -43,7 +57,7 @@ Response:
 ```json
 {
   "id": "3f0c5f0e-6f0b-4a57-9a55-0d5f2b1c7e11",
-  "userId": "firebase-uid",
+  "userId": "8d0f7a52-3c1e-4b0e-9c57-2f6a1f0b9d34",
   "name": "Rice",
   "quantity": 5,
   "unit": "kg",
