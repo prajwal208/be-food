@@ -1,13 +1,15 @@
 import express from 'express';
 import { ApiError, notFound, validationError } from './errors.js';
+import { createAuthRouter } from './routes/auth.js';
 import { createHealthRouter } from './routes/health.js';
 import { createItemsRouter } from './routes/items.js';
 
 // Dependencies are passed in so tests can run without Supabase.
-export function createApp({ getUser, itemsForToken, checkDatabase }) {
+export function createApp({ auth, getUser, itemsForToken, checkDatabase }) {
   const app = express();
 
   app.use('/health', createHealthRouter({ checkDatabase }));
+  app.use('/api/v1/auth', createAuthRouter({ auth, getUser, itemsForToken }));
   app.use('/api/v1/items', createItemsRouter({ getUser, itemsForToken }));
 
   app.use(() => {

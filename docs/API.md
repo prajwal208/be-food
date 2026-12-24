@@ -4,30 +4,36 @@ Base URL: `[BASE_URL]` (local: `http://localhost:3000`). Requests and responses 
 
 ## Authentication
 
-Use the `supabase_flutter` package for registration, login and logout. The API has no login endpoints.
-Initialize it with the project URL (`https://<ref>.supabase.co`) and the **publishable** key
-(`sb_publishable_...`). Never put the secret key in the app.
+Everything goes through this API. The app needs no Supabase package or key.
 
-```dart
-final auth = Supabase.instance.client.auth;
+| Method | Path | Body | Success |
+| --- | --- | --- | --- |
+| POST | `/api/v1/auth/register` | `{"email":"...","password":"..."}` | `201` |
+| POST | `/api/v1/auth/login` | `{"email":"...","password":"..."}` | `200` |
+| POST | `/api/v1/auth/refresh` | `{"refreshToken":"..."}` | `200` |
+| POST | `/api/v1/auth/logout` | None; needs the `Authorization` header | `200 {"message":"Logged out"}` |
 
-await auth.signUp(email: email, password: password);
-await auth.signInWithPassword(email: email, password: password);
-await auth.signOut();
+Login and refresh return:
+
+```json
+{
+  "user": {"id": "8d0f7a52-3c1e-4b0e-9c57-2f6a1f0b9d34", "email": "user@example.com"},
+  "accessToken": "...",
+  "refreshToken": "...",
+  "expiresAt": "2026-12-24T11:00:00.000Z"
+}
 ```
 
-If email confirmation is on in Supabase, `signUp` returns no session and login fails until the user
-opens the link in the email.
+Register returns the same plus `emailConfirmationRequired`. When that is `true`, the tokens are `null`:
+the user must open the link in their email and then log in. In that mode, registering an email that
+already has an account gives the same response, so the API doesn't reveal who is registered.
 
-Send the access token with every `/api/v1` request:
+Send `Authorization: Bearer <accessToken>` with every `/api/v1/items` request and with logout.
 
-```dart
-final token = auth.currentSession!.accessToken;
-// Header: 'Authorization': 'Bearer $token'
-```
-
-Read it from `currentSession` before each request instead of storing it: tokens expire (after an hour
-by default) and the SDK refreshes them. On a 401, call `refreshSession()` once, then ask the user to log in.
+- Keep both tokens in secure storage, such as `flutter_secure_storage`.
+- When `expiresAt` has passed or a request returns 401, call refresh once and save **both** new tokens:
+  each refresh token works once. If refresh returns 401, show the login screen.
+- On logout, call the endpoint and delete the saved tokens.
 
 When testing locally, an Android emulator reaches your computer at `http://10.0.2.2:3000`.
 
@@ -76,5 +82,9 @@ Every error looks like `{"error": "CODE", "message": "..."}`.
 | --- | --- | --- |
 | 400 | `VALIDATION_ERROR` | Missing or invalid field, or invalid JSON |
 | 401 | `UNAUTHORIZED` | Token missing, invalid or expired: refresh it or log in again |
+| 401 | `INVALID_CREDENTIALS` | Wrong email or password |
+| 403 | `EMAIL_NOT_CONFIRMED` | Email must be confirmed before login |
 | 404 | `NOT_FOUND` | Item doesn't exist or belongs to another user |
+| 409 | `EMAIL_EXISTS` | Email is already registered |
+| 429 | `TOO_MANY_REQUESTS` | Too many attempts: wait and try again |
 | 500 | `SERVER_ERROR` | Unexpected server failure |

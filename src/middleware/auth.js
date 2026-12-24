@@ -1,6 +1,6 @@
 import { unauthorized } from '../errors.js';
 
-// Sets req.userId and req.items from the token once Supabase Auth has verified it.
+// Sets req.userId, req.accessToken and req.items from the token once Supabase Auth has verified it.
 export const requireAuth = ({ getUser, itemsForToken }) => async (req, res, next) => {
   const token = req.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
   if (!token) throw unauthorized();
@@ -13,6 +13,7 @@ export const requireAuth = ({ getUser, itemsForToken }) => async (req, res, next
   }
 
   req.userId = data.user.id;
+  req.accessToken = token;
   req.items = itemsForToken(token);
   next();
 };
